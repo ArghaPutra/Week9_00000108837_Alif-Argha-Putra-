@@ -4,7 +4,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
 import { useEffect, useState } from "react";
-import { Alert, Dimensions, Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Dimensions, Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View, Modal, TextInput, Switch, KeyboardAvoidingView, Platform } from "react-native";
 
 const { height: windowHeight } = Dimensions.get('window');
 
@@ -12,6 +12,11 @@ export default function Index() {
   const [image, setImage] = useState<string | null>(null);
   const [savedImages, setSavedImages] = useState<string[]>([]);
 
+  const [name, setName] = useState("Alif Argha Putra");
+  const [nim, setNim] = useState("00000108837");
+  const [showSettings, setShowSettings] = useState(false);
+  const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [galleryEnabled, setGalleryEnabled] = useState(true);
   const loadSavedImages = async () => {
     try {
       if (!FileSystem.documentDirectory) return;
@@ -24,7 +29,7 @@ export default function Index() {
 
       setSavedImages(imageFiles);
     } catch (e) {
-      console.error("Gagal meload gambar:", e);
+      console.error("Failed to load image:", e);
     }
   };
 
@@ -32,8 +37,11 @@ export default function Index() {
     loadSavedImages();
   }, []);
 
-  // OPEN CAMERA
   const openCamera = async () => {
+    if (!cameraEnabled) {
+      Alert.alert("Access Denied", "Camera access is disabled in Settings.");
+      return;
+    }
     const permission = await Camera.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert("Error", "Camera permission is required!");
@@ -49,8 +57,11 @@ export default function Index() {
     }
   };
 
-  // OPEN GALLERY
   const openGallery = async () => {
+    if (!galleryEnabled) {
+      Alert.alert("Access Denied", "Gallery access is disabled in Settings.");
+      return;
+    }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert("Error", "Gallery permission is required!");
@@ -66,10 +77,9 @@ export default function Index() {
     }
   };
 
-  // SAVE IMAGE 
   const saveImage = async () => {
     if (!image) {
-      Alert.alert("Peringatan", "Tidak ada gambar! Silahkan ambil foto atau pilih dari galeri terlebih dahulu.");
+      Alert.alert("Warning", "No image! Please take a photo or select from the gallery first.");
       return;
     }
 
@@ -89,13 +99,12 @@ export default function Index() {
 
       await MediaLibrary.saveToLibraryAsync(newPath);
 
-      // Reload timeline grid
       await loadSavedImages();
 
-      Alert.alert("Sukses!", "Gambar berhasil disimpan! Coba scroll ke bawah untuk melihat hasilnya.");
+      Alert.alert("Success!", "Image saved successfully! Scroll down to see the result.");
     } catch (error: any) {
       console.error("Save image error: ", error);
-      Alert.alert("Error", `Gagal menyimpan gambar: ${error.message || 'Unknown error. Check console.'}`);
+      Alert.alert("Error", `Failed to save image: ${error.message || 'Unknown error. Check console.'}`);
     }
   };
 
@@ -114,10 +123,7 @@ export default function Index() {
             </Text>
           </View>
           <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.iconCircle}>
-              <Ionicons name="notifications" size={18} color="#fff" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.iconCircle}>
+            <TouchableOpacity style={styles.iconCircle} onPress={() => setShowSettings(true)}>
               <Ionicons name="settings" size={18} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -125,10 +131,10 @@ export default function Index() {
 
         <View style={styles.pillContainer}>
           <View style={styles.pillActive}>
-            <Text style={styles.pillTextActive}>Alif Argha Putra</Text>
+            <Text style={styles.pillTextActive}>{name || "Empty Name"}</Text>
           </View>
           <View style={styles.pill}>
-            <Text style={styles.pillText}>00000108837</Text>
+            <Text style={styles.pillText}>{nim || "Empty ID"}</Text>
           </View>
         </View>
 
@@ -180,6 +186,53 @@ export default function Index() {
         </TouchableOpacity>
       </View>
 
+      <Modal visible={showSettings} animationType="slide" transparent={true}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Settings</Text>
+            
+            <Text style={styles.modalLabel}>Name</Text>
+            <TextInput 
+              style={styles.modalInput} 
+              value={name} 
+              onChangeText={setName}
+              placeholderTextColor="#666"
+            />
+            
+            <Text style={styles.modalLabel}>Student ID</Text>
+            <TextInput 
+              style={styles.modalInput} 
+              value={nim} 
+              onChangeText={setNim} 
+              keyboardType="numeric"
+              placeholderTextColor="#666"
+            />
+
+            <View style={styles.toggleRow}>
+              <Text style={styles.modalLabel}>Camera Access</Text>
+              <Switch 
+                value={cameraEnabled} 
+                onValueChange={setCameraEnabled} 
+                trackColor={{ false: '#333', true: '#c084fc' }}
+              />
+            </View>
+
+            <View style={styles.toggleRow}>
+              <Text style={styles.modalLabel}>Gallery Access</Text>
+              <Switch 
+                value={galleryEnabled} 
+                onValueChange={setGalleryEnabled}
+                trackColor={{ false: '#333', true: '#c084fc' }}
+              />
+            </View>
+
+            <TouchableOpacity style={styles.modalButton} onPress={() => setShowSettings(false)}>
+              <Text style={styles.modalButtonText}>Save & Close</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -190,7 +243,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   scrollContent: {
-    paddingBottom: 130, // Ruang lega agar bagian bawah grid tidak tertutup floating bar
+    paddingBottom: 130,
   },
   header: {
     flexDirection: 'row',
@@ -248,7 +301,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   mainCanvas: {
-    height: windowHeight * 0.55, // Set tinggi canvas tetap proposional terhadap layar
+    height: windowHeight * 0.55,
     marginHorizontal: 10,
     marginBottom: 40,
     backgroundColor: '#0a0a0a',
@@ -274,7 +327,6 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
   },
 
-  // Styles for Grid Layout
   gridSection: {
     paddingHorizontal: 20,
   },
@@ -291,12 +343,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   gridItem: {
-    width: '48%', // Kurang lebih setengah layar
+    width: '48%',
     height: 220,
     backgroundColor: '#1a1a1a',
-    borderRadius: 30, // Mengincar lekukan besar membulat referensi
+    borderRadius: 30,
     overflow: 'hidden',
-    marginBottom: 16, // Jarak vertikal antar item
+    marginBottom: 16,
   },
   gridImage: {
     width: '100%',
@@ -304,7 +356,6 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
 
-  // Floating Nav
   floatingNav: {
     position: 'absolute',
     bottom: 25,
@@ -334,5 +385,57 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.5,
     shadowRadius: 8,
     elevation: 5,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#1a1a1a',
+    borderRadius: 20,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  modalTitle: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 20,
+  },
+  modalLabel: {
+    color: '#ccc',
+    fontSize: 14,
+    marginBottom: 8,
+    marginTop: 12,
+  },
+  modalInput: {
+    backgroundColor: '#000',
+    color: '#fff',
+    borderWidth: 1,
+    borderColor: '#333',
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 16,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  modalButton: {
+    backgroundColor: '#c084fc',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 30,
+  },
+  modalButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 16,
   }
 });
